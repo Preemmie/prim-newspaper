@@ -526,13 +526,17 @@
         $("zoom").value = S[i].z;
       }
       function setImg(i, src) {
-        const im = new Image();
-        im.onload = () => {
-          S[i] = { img: im, z: 1, x: 0, y: 0 };
-          if (i == sel) $("zoom").value = 1;
-          draw(i);
-        };
-        im.src = src;
+        return new Promise((resolve, reject) => {
+          const im = new Image();
+          im.onload = () => {
+            S[i] = { img: im, z: 1, x: 0, y: 0 };
+            if (i == sel) $("zoom").value = 1;
+            draw(i);
+            resolve();
+          };
+          im.onerror = reject;
+          im.src = src;
+        });
       }
 
       // drag / zoom
@@ -659,8 +663,35 @@
             },
             audio: false,
           });
+          if (facing === "environment" && navigator.mediaDevices.enumerateDevices) {
+            const devices = await navigator.mediaDevices.enumerateDevices();
+            const cameras = devices.filter((d) => d.kind === "videoinput");
+            const normalCamera = cameras.find((d) =>
+              /(back|rear)/i.test(d.label) && !/(ultra.?wide|0\.5|telephoto|macro)/i.test(d.label)
+            );
+            const currentId = stream.getVideoTracks()[0].getSettings().deviceId;
+            if (normalCamera && normalCamera.deviceId && normalCamera.deviceId !== currentId) {
+              stream.getTracks().forEach((t) => t.stop());
+              stream = await navigator.mediaDevices.getUserMedia({
+                video: {
+                  deviceId: { exact: normalCamera.deviceId },
+                  width: { ideal: 1280 },
+                  height: { ideal: 960 },
+                },
+                audio: false,
+              });
+            }
+          }
           $("vid").srcObject = stream;
           await $("vid").play();
+          const track = stream.getVideoTracks()[0];
+          const caps = track && track.getCapabilities ? track.getCapabilities() : {};
+          if (facing === "environment" && caps.zoom) {
+            const normalZoom = Math.max(caps.zoom.min, Math.min(caps.zoom.max, 1));
+            await track.applyConstraints({ advanced: [{ zoom: normalZoom }] }).catch(() => {});
+            $("bWide").classList.remove("on");
+            $("bNormal").classList.add("on");
+          }
           live = keep.length ? keep : [0, 1];
           $("bCamOff").textContent = "ปิดกล้อง";
         } catch (err) {
@@ -733,11 +764,13 @@
         c.width = v.videoWidth;
         c.height = v.videoHeight;
         const g = c.getContext("2d");
+        g.filter = FIL[filt];
         if ($("mir").checked) {
           g.translate(c.width, 0);
           g.scale(-1, 1);
         }
         g.drawImage(v, 0, 0);
+        g.filter = "none";
         return c.toDataURL("image/jpeg", 0.92);
       }
       async function shootOne() {
@@ -746,7 +779,7 @@
         live = [sel];
         draw(1 - sel);
         await count();
-        setImg(sel, snap());
+        await setImg(sel, snap());
         live = [];
         $("cd").textContent = "";
         busy = false;
@@ -756,12 +789,12 @@
         busy = true;
         live = [0, 1];
         await count();
-        setImg(0, snap());
+        await setImg(0, snap());
         live = [1];
         $("cd").textContent = "";
         await wait(700);
         await count();
-        setImg(1, snap());
+        await setImg(1, snap());
         live = [];
         $("cd").textContent = "";
         busy = false;
