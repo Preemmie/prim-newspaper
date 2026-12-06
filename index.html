@@ -22,16 +22,16 @@ button.go{background:linear-gradient(90deg,var(--pink),var(--blue));color:#2C252
 button:focus-visible,label.btn:focus-within{outline:3px solid var(--blue);outline-offset:2px}
 input[type=range]{width:140px}
 .hint{font-size:12px;opacity:.75;width:100%}
-#cam{display:none;max-width:794px;margin:0 auto 14px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;text-align:center}
-#cam video{width:100%;max-height:360px;background:#000;border-radius:8px;object-fit:cover}
-#cd{font:700 64px Chonburi,serif;min-height:78px}
+#cam{display:none;max-width:794px;margin:0 auto 14px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center;position:sticky;top:calc(env(safe-area-inset-top,0px) + 6px);z-index:20}
+#vid{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
+#cd{position:absolute;left:0;top:480px;width:794px;text-align:center;font:400 240px/1 Chonburi,serif;color:#fff;text-shadow:0 0 0 #2C2520,6px 6px 0 #2C2520,-3px -3px 0 #2C2520,3px -3px 0 #2C2520,-3px 3px 0 #2C2520;pointer-events:none;z-index:5}
 #wrap{margin:0 auto;position:relative}
 #stage{width:794px;height:1123px;transform-origin:0 0;position:absolute;left:0;top:0}
 #paper{width:794px;height:1123px;background:var(--paper);color:#2C2520;position:relative;padding:34px 30px 28px;font-family:Prompt,sans-serif;
 background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .17 0 0 0 0 .15 0 0 0 0 .12 0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
 [contenteditable]{outline:none}
-[contenteditable]:hover{background:rgba(233,167,188,.25)}
-[contenteditable]:focus{background:rgba(141,187,224,.28)}
+[contenteditable="true"]:hover{background:rgba(233,167,188,.25)}
+[contenteditable="true"]:focus{background:rgba(141,187,224,.28)}
 #top{font:700 13px Prompt;letter-spacing:.5px;position:absolute;left:36px;top:12px}
 #frame{border:3px solid #2C2520;height:100%;padding:0 0 0;position:relative}
 #frame:before{content:"";position:absolute;inset:4px;border:1.5px solid #2C2520;pointer-events:none}
@@ -53,9 +53,16 @@ canvas{display:block;width:100%;background:#d9d1c0;touch-action:none;cursor:grab
 </style>
 </head>
 <body>
-<div class="bar">
-  <b>1) ใส่รูป</b>
-  <button id="bCam">📷 เปิดกล้อง</button>
+<div class="bar" id="stepEdit">
+  <b>ขั้นที่ 1: แก้ไขข้อความ</b>
+  <span class="hint">คลิกที่ข้อความบนหน้าหนังสือพิมพ์เพื่อแก้ไขได้เลย (พาดหัว ชื่อรุ่น กล่องข่าวด่วน) เสร็จแล้วกดไปต่อ</span>
+  <button class="go" id="bNext">ไปต่อ: เปิดกล้อง ➜</button>
+</div>
+<div class="bar" id="stepPhoto" style="display:none">
+  <b>ขั้นที่ 2: ถ่ายรูป (ภาพสดจะขึ้นในกรอบหนังสือพิมพ์ให้ดูเป็นไกด์)</b>
+  <button id="bBack">⬅ กลับไปแก้ข้อความ</button>
+  <span class="hint">ไม่มีกล้อง? ใช้ปุ่มอัปโหลดแทนได้</span>
+  <b>เลือกรูปจากเครื่อง</b>
   <label class="btn">⬆ อัปโหลดรูปที่ 1<input type="file" accept="image/*" hidden data-s="0"></label>
   <label class="btn">⬆ อัปโหลดรูปที่ 2<input type="file" accept="image/*" hidden data-s="1"></label>
   <button id="bSwap">⇄ สลับรูป</button>
@@ -70,19 +77,20 @@ canvas{display:block;width:100%;background:#d9d1c0;touch-action:none;cursor:grab
   <button data-f="sepia">ซีเปียอบอุ่น</button>
   <b>4) บันทึก</b>
   <button class="go" id="bDl">⬇ ดาวน์โหลด PNG</button>
-  <span class="hint">คลิกข้อความบนหน้าหนังสือพิมพ์เพื่อแก้ไขได้ทุกจุด</span>
+  <span class="hint">อยากแก้ข้อความอีก กด “กลับไปแก้ข้อความ” ด้านบน</span>
 </div>
 <div id="cam">
-  <video id="vid" playsinline muted></video>
-  <div id="cd" aria-live="polite"></div>
-  <label style="font-size:13px"><input type="checkbox" id="mir" checked> กลับด้านภาพ (mirror)</label>
-  <div style="margin-top:8px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+  <div style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;align-items:center">
     <button class="go" id="bShot2">ถ่ายอัตโนมัติ 2 ช็อต</button>
-    <button id="bShot1">ถ่ายรูปเดียว (ใส่กรอบที่เลือก)</button>
+    <button id="bShot1">ถ่ายรูปเดียว (กรอบที่เลือก)</button>
+    <button id="bFlip">🔄 กลับกล้อง หน้า/หลัง</button>
+    <label style="font-size:13px"><input type="checkbox" id="mir" checked> กลับด้านภาพ</label>
     <button id="bCamOff">ปิดกล้อง</button>
+    <button class="go" id="bDl2">⬇ ดาวน์โหลด</button>
   </div>
-  <div class="hint" id="camMsg" style="margin-top:6px"></div>
+  <div class="hint" id="camMsg"></div>
 </div>
+<video id="vid" playsinline muted></video>
 
 <div id="wrap"><div id="stage">
 <div id="paper">
@@ -106,6 +114,7 @@ canvas{display:block;width:100%;background:#d9d1c0;touch-action:none;cursor:grab
     </div>
   </div>
 </div>
+<div id="cd" aria-live="polite"></div>
 </div></div>
 
 <script>
@@ -128,7 +137,7 @@ function draw(i){
   s.x=Math.max(-mx,Math.min(mx,s.x));s.y=Math.max(-my,Math.min(my,s.y));
   g.drawImage(s.img,(W-w)/2+s.x,(H-h)/2+s.y,w,h);g.restore();
 }
-const drawAll=()=>{draw(0);draw(1)};
+const drawAll=()=>{[0,1].forEach(i=>{if(!live.includes(i))draw(i)})};
 function pick(i){sel=i;$('s1').classList.toggle('sel',i==0);$('s2').classList.toggle('sel',i==1);$('zoom').value=S[i].z}
 function setImg(i,src){
   const im=new Image();im.onload=()=>{S[i]={img:im,z:1,x:0,y:0};if(i==sel)$('zoom').value=1;draw(i)};im.src=src;
@@ -139,6 +148,7 @@ C.forEach((c,i)=>{
   let d=null;
   c.addEventListener('pointerdown',e=>{
     pick(i);
+    if(live.includes(i))return;
     if(!S[i].img){fileFor(i);return}
     d={x:e.clientX,y:e.clientY,ox:S[i].x,oy:S[i].y};c.setPointerCapture(e.pointerId);
   });
@@ -167,18 +177,33 @@ document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{
 });
 
 // camera
-let stream=null;
+let stream=null,facing='user',live=[],busy=false;
 const msg=t=>$('camMsg').textContent=t||'';
-$('bCam').onclick=async()=>{
-  $('cam').style.display='block';msg('');
-  if(stream)return;
+async function startCam(){
+  msg('');const keep=live.slice();
+  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
   try{
-    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280},height:{ideal:960}},audio:false});
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1280},height:{ideal:960}},audio:false});
     $('vid').srcObject=stream;await $('vid').play();
-  }catch(err){msg('เปิดกล้องไม่ได้ (ต้องอนุญาตการใช้กล้อง หรือเปิดหน้านี้ในแท็บใหม่) — ใช้ปุ่มอัปโหลดแทนได้');}
+    live=keep.length?keep:[0,1];$('bCamOff').textContent='ปิดกล้อง';
+  }catch(err){live=[];msg('เปิดกล้องไม่ได้ (ต้องอนุญาตการใช้กล้อง หรือเปิดหน้านี้ในแท็บใหม่) — ใช้ปุ่มอัปโหลดแทนได้');}
+}
+function stopCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}live=[];$('cd').textContent='';drawAll()}
+$('bCamOff').onclick=async()=>{
+  if(stream){stopCam();$('bCamOff').textContent='เปิดกล้อง'}else{live=[];await startCam()}
 };
-function stopCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('cam').style.display='none'}
-$('bCamOff').onclick=stopCam;
+$('bFlip').onclick=async()=>{
+  if(busy)return;facing=facing==='user'?'environment':'user';
+  $('mir').checked=facing==='user';await startCam();
+};
+function drawLive(i){
+  const c=C[i],g=c.getContext('2d'),v=$('vid'),W=c.width,H=c.height,iw=v.videoWidth,ih=v.videoHeight;
+  if(!iw)return;const k=Math.max(W/iw,H/ih),w=iw*k,h=ih*k;
+  g.save();g.filter=FIL[filt];
+  if($('mir').checked){g.translate(W,0);g.scale(-1,1)}
+  g.drawImage(v,(W-w)/2,(H-h)/2,w,h);g.restore();
+}
+function loop(){if(stream&&$('vid').readyState>=2)live.forEach(drawLive);requestAnimationFrame(loop)}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 async function count(){for(let n=3;n>0;n--){$('cd').textContent=n;await wait(1000)}$('cd').textContent='📸'}
 function snap(){
@@ -186,15 +211,27 @@ function snap(){
   const g=c.getContext('2d');if($('mir').checked){g.translate(c.width,0);g.scale(-1,1)}
   g.drawImage(v,0,0);return c.toDataURL('image/jpeg',.92);
 }
-let busy=false;
 $('bShot2').onclick=async()=>{
-  if(!stream||busy)return;busy=true;
-  await count();setImg(0,snap());await wait(600);
-  await count();setImg(1,snap());$('cd').textContent='✓';busy=false;
+  if(!stream||busy)return;busy=true;live=[0,1];
+  await count();setImg(0,snap());live=[1];$('cd').textContent='';await wait(700);
+  await count();setImg(1,snap());live=[];$('cd').textContent='';busy=false;
 };
 $('bShot1').onclick=async()=>{
-  if(!stream||busy)return;busy=true;await count();setImg(sel,snap());$('cd').textContent='✓';busy=false;
+  if(!stream||busy)return;busy=true;live=[sel];draw(1-sel);
+  await count();setImg(sel,snap());live=[];$('cd').textContent='';busy=false;
 };
+
+// steps
+function setEditable(b){document.querySelectorAll('#paper [contenteditable]').forEach(x=>x.setAttribute('contenteditable',b?'true':'false'))}
+$('bNext').onclick=async()=>{
+  $('stepEdit').style.display='none';$('stepPhoto').style.display='flex';$('cam').style.display='block';
+  setEditable(false);window.scrollTo({top:0,behavior:'smooth'});await startCam();
+};
+$('bBack').onclick=()=>{
+  stopCam();$('bCamOff').textContent='เปิดกล้อง';$('cam').style.display='none';
+  $('stepPhoto').style.display='none';$('stepEdit').style.display='flex';setEditable(true);
+};
+$('bDl2').onclick=()=>$('bDl').click();
 
 // text fit
 function fit(){const h=$('h1');let f=66;h.style.fontSize=f+'px';while(h.scrollWidth>h.clientWidth&&f>20){f-=1;h.style.fontSize=f+'px'}}
@@ -220,7 +257,7 @@ $('bDl').onclick=async()=>{
   b.textContent='⬇ ดาวน์โหลด PNG';pick(sel);
 };
 
-scale();drawAll();
+scale();drawAll();loop();
 document.fonts.ready.then(()=>{fit();drawAll()});
 </script>
 </body>
