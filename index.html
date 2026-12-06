@@ -926,16 +926,34 @@
         document.querySelectorAll("[contenteditable]").forEach((x) => x.blur());
         try {
           await document.fonts.ready;
-          const cv = await html2canvas($("paper"), {
-            scale: 3,
-            backgroundColor: "#FBFAF7",
-            useCORS: true,
-            logging: false,
-          });
-          const blob = await new Promise((resolve, reject) =>
-            cv.toBlob((result) => result ? resolve(result) : reject(new Error("PNG conversion failed")), "image/png"),
-          );
-          const url = URL.createObjectURL(blob);
+          let cv;
+          let lastError;
+          for (const scale of [2, 1]) {
+            try {
+              cv = await html2canvas($("paper"), {
+                scale,
+                backgroundColor: "#FBFAF7",
+                useCORS: true,
+                logging: false,
+              });
+              break;
+            } catch (e) {
+              lastError = e;
+            }
+          }
+          if (!cv) throw lastError || new Error("PNG rendering failed");
+
+          let url;
+          try {
+            const blob = await new Promise((resolve) =>
+              cv.toBlob((result) => resolve(result), "image/png"),
+            );
+            if (blob) url = URL.createObjectURL(blob);
+          } catch (e) {
+            console.warn("PNG Blob export failed; using data URL", e);
+          }
+          if (!url) url = cv.toDataURL("image/png");
+
           const a = document.createElement("a");
           a.download = "newspaper-photobooth.png";
           a.href = url;
@@ -943,8 +961,9 @@
           document.body.appendChild(a);
           a.click();
           a.remove();
-          setTimeout(() => URL.revokeObjectURL(url), 60000);
+          if (url.startsWith("blob:")) setTimeout(() => URL.revokeObjectURL(url), 60000);
         } catch (e) {
+          console.error("Photobooth PNG save failed:", e);
           alert("บันทึกภาพไม่สำเร็จ ลองใหม่อีกครั้ง");
         }
         b.textContent = "⬇ ดาวน์โหลด PNG";
