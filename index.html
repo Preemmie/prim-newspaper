@@ -764,13 +764,13 @@
         c.width = v.videoWidth;
         c.height = v.videoHeight;
         const g = c.getContext("2d");
-        g.filter = FIL[filt];
+        // Store the unfiltered frame. draw() applies the selected filter once,
+        // matching the live preview and keeping later filter changes consistent.
         if ($("mir").checked) {
           g.translate(c.width, 0);
           g.scale(-1, 1);
         }
         g.drawImage(v, 0, 0);
-        g.filter = "none";
         return c.toDataURL("image/jpeg", 0.92);
       }
       async function shootOne() {
@@ -943,25 +943,47 @@
           }
           if (!cv) throw lastError || new Error("PNG rendering failed");
 
-          let url;
-          try {
-            const blob = await new Promise((resolve) =>
-              cv.toBlob((result) => resolve(result), "image/png"),
-            );
-            if (blob) url = URL.createObjectURL(blob);
-          } catch (e) {
-            console.warn("PNG Blob export failed; using data URL", e);
+          let blob = null;
+          if (typeof cv.toBlob === "function") {
+            try {
+              blob = await new Promise((resolve) =>
+                cv.toBlob((result) => resolve(result), "image/png"),
+              );
+            } catch (e) {
+              console.warn("PNG Blob export failed; using data URL", e);
+            }
           }
-          if (!url) url = cv.toDataURL("image/png");
 
-          const a = document.createElement("a");
-          a.download = "newspaper-photobooth.png";
-          a.href = url;
-          a.style.display = "none";
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-          if (url.startsWith("blob:")) setTimeout(() => URL.revokeObjectURL(url), 60000);
+          let savedWithShare = false;
+          if (blob && typeof File === "function" && navigator.share && navigator.canShare) {
+            try {
+              const file = new File([blob], "newspaper-photobooth.png", { type: "image/png" });
+              if (navigator.canShare({ files: [file] })) {
+                await navigator.share({ files: [file], title: "Photobooth PNG" });
+                savedWithShare = true;
+              }
+            } catch (e) {
+              if (e && e.name === "AbortError") {
+                savedWithShare = true;
+              } else {
+                console.warn("Image sharing unavailable; using PNG download", e);
+              }
+            }
+          }
+
+          if (!savedWithShare) {
+            let url;
+            if (blob) url = URL.createObjectURL(blob);
+            else url = cv.toDataURL("image/png");
+            const a = document.createElement("a");
+            a.download = "newspaper-photobooth.png";
+            a.href = url;
+            a.style.display = "none";
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            if (url.startsWith("blob:")) setTimeout(() => URL.revokeObjectURL(url), 60000);
+          }
         } catch (e) {
           console.error("Photobooth PNG save failed:", e);
           alert("บันทึกภาพไม่สำเร็จ ลองใหม่อีกครั้ง");
